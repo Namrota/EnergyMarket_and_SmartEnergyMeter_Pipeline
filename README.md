@@ -22,7 +22,7 @@ Smart energy meters, on the other hand, generate continuous telemetry that must 
 
 The lack of standardized and integrated data infrastructure makes it challenging for energy analysts, researchers and organizations to analyze electricity market trends alongside consumption patterns. Furthermore, repetitive manual data preparation increases operational effort and introduces potential inconsistencies.
 
-Comnsider a researcher or an energy analytics company operating within the German electricity market that seeks to answer the following business questions:
+Consider a researcher or an energy analytics company operating within the German electricity market that seeks to answer the following business questions:
 
 ### Electricity Market Analysis
 
