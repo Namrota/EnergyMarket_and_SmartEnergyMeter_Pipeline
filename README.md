@@ -78,7 +78,12 @@ To address these challenges, the project proposes a unified data engineering pla
 
 ## Sources and References
 
-Forecast data: https://github.com/fruchtgummikauer/grid-stress/wiki/Data-Collection#filter-for-generation--consumption
+Forecast data:
+
+https://github.com/fruchtgummikauer/grid-stress/wiki/Data-Collection#filter-for-generation--consumption
+
 SMARD API:
-https://smard.api.bund.dev/
-https://github.com/bundesAPI/smard-api/blob/main/README.md
+
+- https://smard.api.bund.dev/
+
+- https://github.com/bundesAPI/smard-api/blob/main/README.md
