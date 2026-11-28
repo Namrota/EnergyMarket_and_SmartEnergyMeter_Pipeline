@@ -15,7 +15,8 @@ import pandas as pd
 BASE_URL= " https://www.smard.de/app/chart_data"
 
 
-filter_id= "410" # Power consumption: Total (grid load)
+#filter_id= "410" # Power consumption: Total (grid load)
+filter_id= "411" # Forecasted Power consumption: Total (grid load) -> testing
 region= "DE"     # Germany
 resolution= "hour" # hourly
 
