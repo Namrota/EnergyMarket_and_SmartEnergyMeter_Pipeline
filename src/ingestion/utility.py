@@ -1,5 +1,6 @@
 
 import pandas as pd
+from pathlib import Path
 
 #======================================================
 # Configuration
@@ -18,11 +19,14 @@ REGION= "DE"     # Germany
 RESOLUTION= "hour" # hourly
 # Timezone:
 TIMEZONE= "Europe/Berlin"
-
+# Path for raw JSON
+PROJECT_ROOT= Path(__file__).resolve().parents[2]
+RAW_DIR= PROJECT_ROOT/"data"/"raw"/"smard"
 
 #=======================================================
-# Utility Function
+# Utility Functions
 #=======================================================
+
 # Converts a date into Unix milliseconds
 def to_unix_timestamp(selected_date):
     selected_time = pd.Timestamp(
@@ -69,4 +73,32 @@ def build_timeseries_url(filter_id, region, resolution, timestamp):
         f"{filter_id}_{region}_{resolution}_{timestamp}.json"
     )
 
+# Save raw json batch data
+'''
+save_raw_json file extracts data from the SMARD API ans stores it in a raw JSON format. Since
+SMARD returns raw historical data in chunks, that is, weekly basis 168 records (in my case, since I chose resolution
+`hour`)
+Parameters::
+-  response: HTTP response object
+- filter_id: "410"/ "411" (as described in SMARD API documentation)
+- dataset_name: "actual/forecasted_electricity_consumption"
+- region: "DE"
+- resolution: "hour"
+- timestamp: as extracted from the API polling
+
+'''
+def save_raw_json(response, filter_id, dataset_name, region, resolution, timestamp):
+    # Create a dataset directory dynamically
+    dataset_dir= RAW_DIR/region/dataset_name
+    # parents= True :: creates any missing directories
+    # exists_ok= True :: does not raise an error if the directory already exists
+    dataset_dir.mkdir(parents= True, exist_ok= True)
+    # Construct file name: each weekly chunk receives a deterministic filename
+    file_name= (f"{filter_id}_{region}_{resolution}_{timestamp}.json")
+    # Construct the file path
+    file_path= dataset_dir/file_name
+    # Save original API response
+    # response.content:: preserves the raw content of the file, including both meta_data and series
+    file_path.write_bytes(response.content)
+    return file_path
 
