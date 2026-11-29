@@ -86,8 +86,15 @@ Parameters::
 - resolution: "hour"
 - timestamp: as extracted from the API polling
 
+Added and Updated:
+Separated the initial save_raw_json function into two, one creates a file path ready for the content to
+be saved as a raw JSON file.
+
+This is to introduce the concept of `restartability:: to resume the ingestion process from an interrupted
+process without repeating successfully completed work`
+
 '''
-def save_raw_json(response, filter_id, dataset_name, region, resolution, timestamp):
+def create_raw_json(filter_id, dataset_name, region, resolution, timestamp):
     # Create a dataset directory dynamically
     dataset_dir= RAW_DIR/region/dataset_name
     # parents= True :: creates any missing directories
@@ -97,8 +104,8 @@ def save_raw_json(response, filter_id, dataset_name, region, resolution, timesta
     file_name= (f"{filter_id}_{region}_{resolution}_{timestamp}.json")
     # Construct the file path
     file_path= dataset_dir/file_name
-    # Save original API response
-    # response.content:: preserves the raw content of the file, including both meta_data and series
-    file_path.write_bytes(response.content)
     return file_path
 
+def save_raw_json(file_path, response):
+    file_path.write_bytes(response.content)
+    return file_path
