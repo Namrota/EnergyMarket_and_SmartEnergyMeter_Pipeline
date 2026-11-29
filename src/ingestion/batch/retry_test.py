@@ -10,11 +10,11 @@ successful_response.status_code = 200
 # Simulate two failures followed by success
 with patch(
     "src.ingestion.utility.requests.get",
-    side_effect=[
-        requests.exceptions.ConnectTimeout("Simulated timeout"),
-        requests.exceptions.ConnectTimeout("Simulated timeout"),
-        successful_response
-    ]
+    side_effect=
+        requests.exceptions.ConnectTimeout("Simulated persistent timeout")
+        #requests.exceptions.ConnectTimeout("Simulated timeout"),
+        #successful_response
+
 ):
 
     response = ut.fetch_with_retry("https://www.smard.de")
