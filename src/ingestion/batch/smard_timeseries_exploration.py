@@ -30,8 +30,9 @@ for filter_id, dataset_name in ut.FILTERS.items():
 
     # Retrieve available timestamps
     index_url= ut.build_index_url(filter_id,ut.REGION, ut.RESOLUTION)
-    response= requests.get(index_url, timeout=60)
-    response.raise_for_status() #raises HTTP Error, if one occurred
+    response= ut.fetch_with_retry(index_url)
+    #response= requests.get(index_url, timeout=60)
+    #response.raise_for_status() #raises HTTP Error, if one occurred
 
     # Extract timestamps
     timestamps = response.json()["timestamps"]
@@ -55,8 +56,9 @@ for filter_id, dataset_name in ut.FILTERS.items():
         # Construct time-series URL
         data_url_ts= ut.build_timeseries_url(filter_id, ut.REGION, ut.RESOLUTION, timestamp)
         # Retrieve data
-        response= requests.get(data_url_ts, timeout= 60)
-        response.raise_for_status()
+        response=ut.fetch_with_retry(data_url_ts)
+        #response= requests.get(data_url_ts, timeout= 60)
+        #response.raise_for_status()
         data= response.json()
         record_count = len(data["series"])
         total_records += record_count
