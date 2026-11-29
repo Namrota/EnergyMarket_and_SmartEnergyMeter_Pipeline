@@ -11,6 +11,7 @@ import requests
 from pprint import pprint
 from src.ingestion import utility as ut
 
+# ==========================================================================
 # Select extraction date:
 start_date= "2021-12-27"
 end_date= "2026-11-27"
@@ -20,29 +21,27 @@ end_ts= ut.to_unix_timestamp(end_date)
 
 print(f"Available filters: {ut.FILTERS}")
 
+# ========================================================================
 
 for filter_id, dataset_name in ut.FILTERS.items():
     print("\n" + "=" * 60)
     print("Dataset:", dataset_name)
     print("=" * 60)
 
-    # Reteieve available timestamps
+    # Retrieve available timestamps
     index_url= ut.build_index_url(filter_id,ut.REGION, ut.RESOLUTION)
     response= requests.get(index_url, timeout=60)
     response.raise_for_status() #raises HTTP Error, if one occurred
 
     # Extract timestamps
     timestamps = response.json()["timestamps"]
-
     selected_timestamps= ut.select_timestamp(timestamps, start_ts, end_ts)
-
     # handling empty timestamp file:
     if not selected_timestamps:
         print("No available data for:", dataset_name)
         continue
 
     print("Number of selected chunks:", len(selected_timestamps))
-
     total_records= 0
 
     # looping through the timestamps
@@ -54,8 +53,9 @@ for filter_id, dataset_name in ut.FILTERS.items():
         data= response.json()
         record_count = len(data["series"])
         total_records += record_count
-        print("Chunk:", timestamp)
-        print("Records:", record_count)
+        # Save raw JSON
+        file_path= ut.save_raw_json(response, filter_id, dataset_name, ut.REGION, ut.RESOLUTION, timestamp)
+
         print("\nMetadata:")
         pprint(data.get("meta_data"))
 
