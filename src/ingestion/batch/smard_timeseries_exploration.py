@@ -8,77 +8,56 @@ timeseries=$(curl -m 60 'https://www.smard.de/app/chart_data/1223/DE/1223_DE_hou
 '''
 
 import requests
-import pandas as pd
-from src.ingestion import utiltity
+from pprint import pprint
+from src.ingestion import utility as ut
 
-BASE_URL= "https://www.smard.de/app/chart_data"
+# Select extraction date:
+start_date= "2021-12-27"
+end_date= "2026-11-27"
 
-# Week beginning 30 December 2024
-selected_time= pd.Timestamp("2024-12-30", tz="Europe/Berlin")
+start_ts= ut.to_unix_timestamp(start_date)
+end_ts= ut.to_unix_timestamp(end_date)
 
-filters = {
-    "410": "actual_electricity_consumption",
-    "411": "forecasted_electricity_consumption"
-}
+print(f"Available filters: {ut.FILTERS}")
 
-region= "DE"     # Germany
-resolution= "hour" # hourly
 
-target_timestamp= int(selected_time.timestamp() * 1000)
+for filter_id, dataset_name in ut.FILTERS.items():
+    print("\n" + "=" * 60)
+    print("Dataset:", dataset_name)
+    print("=" * 60)
 
-print("Available filters:", filters)
-print("Number of filters:", len(filters))
-
-for filter_id, dataset_name in filters.items():
-
-    data_url= f"{BASE_URL}/{filter_id}/{region}/index_{resolution}.json"
-
-    print("\nDataset: ", dataset_name)
-    print("URL: ", data_url)
-
-    response= requests.get(data_url, timeout=60)
-
-    print("HTTP Status Code: ", response.status_code)
-
+    # Reteieve available timestamps
+    index_url= ut.build_index_url(filter_id,ut.REGION, ut.RESOLUTION)
+    response= requests.get(index_url, timeout=60)
     response.raise_for_status() #raises HTTP Error, if one occurred
 
+    # Extract timestamps
     timestamps = response.json()["timestamps"]
 
-    eligible_timestamps= [
-        ts for ts in timestamps
-        if ts <= target_timestamp
-    ]
+    selected_timestamps= ut.select_timestamp(timestamps, start_ts, end_ts)
 
-    if not eligible_timestamps:
-        print("No available data for: ", dataset_name)
+    # handling empty timestamp file:
+    if not selected_timestamps:
+        print("No available data for:", dataset_name)
         continue
 
-    timestamp= max(eligible_timestamps)
+    print("Number of selected chunks:", len(selected_timestamps))
 
-    # Construct time-series URL
-    data_url_ts= (
-        f"{BASE_URL}/{filter_id}/{region}/"
-        f"{filter_id}_{region}_{resolution}_{timestamp}.json"
-    )
+    total_records= 0
 
-    print("\nDataset:", dataset_name)
-    print("Selected timestamp:", timestamp)
-    print("URL:", data_url_ts)
+    # looping through the timestamps
+    for timestamp in selected_timestamps:
+        # Construct time-series URL
+        data_url_ts= ut.build_timeseries_url(filter_id, ut.REGION, ut.RESOLUTION, timestamp)
+        response= requests.get(data_url_ts, timeout= 60)
+        response.raise_for_status()
+        data= response.json()
+        record_count = len(data["series"])
+        total_records += record_count
+        print("Chunk:", timestamp)
+        print("Records:", record_count)
+        print("\nMetadata:")
+        pprint(data.get("meta_data"))
 
-    # Retrieve time-series data
-    response = requests.get(data_url_ts, timeout=60)
-
-    print("HTTP Status Code:", response.status_code)
-
-    response.raise_for_status()
-
-    # Inspect the response
-    data = response.json()
-
-    print("Available filters:", filters)
-    print("Number of filters:", len(filters))
-    print("Response keys:", data.keys())
-    print("Number of records:", len(data["series"]))
-    print("First 5 records:", data["series"][:5])
-    print("Last 5 records:", data["series"][-5:])
+    print("\nTotal records:", total_records)
 
