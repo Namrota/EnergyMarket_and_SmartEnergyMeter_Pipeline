@@ -10,8 +10,30 @@ BASE_URL= "https://www.smard.de/app/chart_data"
 
 # Filters:
 FILTERS = {
+    # Electricity Consumption: actual and forecasted
     "410": "actual_electricity_consumption",
-    "411": "forecasted_electricity_consumption"
+    "411": "forecasted_electricity_consumption",
+    "4359": "electricity_residual_load",
+    # renewable energy generation
+    "4066": "electricity_generation_biomass",
+    "4067": "electricity_generation_onshore_wind",
+    "4068": "electricity_generation_photovoltaics",
+    "1225": "electricity_generation_offshore_wind",
+    "1226": "electricity_generation_hydropower",
+    "1228": "electricity_generation_other_renewables",
+    # conventional electricity generation
+    "1223": "electricity_generation_lignite",
+    "4069": "electricity_generation_hard_coal",
+    "4071": "electricity_generation_natural_gas",
+    "1224": "electricity_generation_nuclear_energy",
+    "1227": "electricity_generation_other_conventional",
+    # energy storage
+    "4387": "pumped_storage_electricity_consumption",
+    "4070": "electricity_generation_pumped_storage",
+    # wholesale electricity prices
+    "254": "market_price_france",
+    "255": "market_price_italy_north",
+    "4169": "market_price_germany_luxembourg"
 }
 # Region:
 REGION= "DE"     # Germany
