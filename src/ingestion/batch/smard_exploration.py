@@ -11,33 +11,54 @@ References:
 
 import requests
 import pandas as pd
+from src.ingestion import utility as ut
 
-BASE_URL= " https://www.smard.de/app/chart_data"
 
+for filter_id, dataset_name in ut.FILTERS.items():
 
-#filter_id= "410" # Power consumption: Total (grid load)
-filter_id= "411" # Forecasted Power consumption: Total (grid load) -> testing
-region= "DE"     # Germany
-resolution= "hour" # hourly
+    print("\n" + "=" * 60)
+    print("Dataset:", dataset_name)
+    print("Filter ID:", filter_id)
+    print("=" * 60)
 
-url= f"{BASE_URL}/{filter_id}/{region}/index_{resolution}.json"
+    # Construct index URL
+    url = ut.build_index_url(
+        filter_id, ut.REGION, ut.RESOLUTION
+    )
 
-response = requests.get(url, timeout=60)
+    print("URL:", url)
 
-data= response.json()
+    # Retrieve available timestamps
+    response = requests.get(url, timeout=60)
 
-print("Response keys:", data.keys())
+    print("HTTP Status Code:", response.status_code)
 
-timestamps = data["timestamps"]
+    # Check endpoint availability
+    if not response.ok:
+        print("Unable to retrieve dataset")
+        continue
 
-print("Number of timestamps:", len(timestamps))
-print("First 5 timestamps:", timestamps[:5])
-print("Last 5 timestamps:", timestamps[-5:])
+    data = response.json()
 
-dates = pd.to_datetime(timestamps, unit="ms", utc=True)
+    print("Response keys:", data.keys())
 
-print("\nFirst 5 dates:")
-print(dates[:5])
+    timestamps = sorted(data["timestamps"])
 
-print("\nLast 5 dates:")
-print(dates[-5:])
+    if not timestamps:
+        print("No available timestamps")
+        continue
+
+    print("Number of timestamps:", len(timestamps))
+    print("First 5 timestamps:", timestamps[:5])
+    print("Last 5 timestamps:", timestamps[-5:])
+
+    # Convert Unix timestamps to datetime
+    dates = pd.to_datetime(
+        timestamps, unit="ms", utc=True
+    ).tz_convert(ut.TIMEZONE)
+
+    print("\nFirst 5 dates:")
+    print(dates[:5])
+
+    print("\nLast 5 dates:")
+    print(dates[-5:])
