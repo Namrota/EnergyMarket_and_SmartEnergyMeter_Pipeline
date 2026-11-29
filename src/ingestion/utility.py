@@ -1,6 +1,8 @@
 
 import pandas as pd
 from pathlib import Path
+import requests
+import time
 
 #======================================================
 # Configuration
@@ -129,6 +131,54 @@ def create_raw_json(filter_id, dataset_name, region, resolution, timestamp):
     file_path= dataset_dir/file_name
     return file_path
 
-def save_raw_json(file_path, response):
-    file_path.write_bytes(response.content)
+def save_raw_json(file_path, content:bytes):
+    file_path.write_bytes(content)
     return file_path
+
+'''
+adding retry mechanism function to handle the ERROR
+
+requests.exceptions.ConnectTimeout:
+
+Connection to www.smard.de timed out.
+(connect timeout=60)
+
+Params::
+- url: api endpoint (required)
+- max_attempts: 3
+- timeout: 60 (configured connection and read timeout in seconds)
+
+'''
+
+def fetch_with_retry(url, max_attempts=3, timeout=60):
+
+    for attempt in range(1, max_attempts + 1):
+
+        try:
+            # Attempt to retrieve data from the API
+            response = requests.get(url, timeout=timeout)
+
+            # Check for HTTP errors
+            response.raise_for_status()
+
+            # Return successful response
+            return response
+
+        except (
+            requests.exceptions.ConnectionError,
+            requests.exceptions.Timeout
+        ) as error:
+
+            print(f"Attempt {attempt}/{max_attempts} failed.")
+            print("Error:", error)
+
+            # Stop if all attempts have failed
+            if attempt == max_attempts:
+                raise
+
+            # Calculate exponential backoff
+            wait_time = 2 ** attempt
+
+            print(f"Retrying in {wait_time} seconds...")
+
+            time.sleep(wait_time)
