@@ -33,7 +33,8 @@ FILTERS = {
     # wholesale electricity prices
     "254": "market_price_france",
     "255": "market_price_italy_north",
-    "4169": "market_price_germany_luxembourg"
+    "4169": "market_price_germany_luxembourg",
+    "256": "market_price_netherlands"
 }
 # Region:
 REGION= "DE"     # Germany
