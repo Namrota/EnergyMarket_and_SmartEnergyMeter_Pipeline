@@ -46,18 +46,25 @@ for filter_id, dataset_name in ut.FILTERS.items():
 
     # looping through the timestamps
     for timestamp in selected_timestamps:
+        # create the file_path first, to save the raw JSON
+        file_path= ut.create_raw_json(filter_id, dataset_name, ut.REGION, ut.RESOLUTION, timestamp)
+        # Verify if the file path already exists:
+        if file_path.exists():
+            print("File already exists. Skipping extraction.")
+            continue
         # Construct time-series URL
         data_url_ts= ut.build_timeseries_url(filter_id, ut.REGION, ut.RESOLUTION, timestamp)
+        # Retrieve data
         response= requests.get(data_url_ts, timeout= 60)
         response.raise_for_status()
         data= response.json()
         record_count = len(data["series"])
         total_records += record_count
         # Save raw JSON
-        file_path= ut.save_raw_json(response, filter_id, dataset_name, ut.REGION, ut.RESOLUTION, timestamp)
-
-        print("\nMetadata:")
-        pprint(data.get("meta_data"))
+        ut.save_raw_json(file_path, response.content)
+        print("Chunk:", timestamp)
+        print("Records:", record_count)
+        print("Saved to:", file_path)
 
     print("\nTotal records:", total_records)
 
