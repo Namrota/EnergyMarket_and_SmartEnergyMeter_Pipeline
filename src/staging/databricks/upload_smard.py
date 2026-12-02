@@ -1,11 +1,16 @@
-from databricks.sdk import WorkspaceClient
+#from databricks.sdk import WorkspaceClient
+
+from src.staging.databricks.auth import get_databricks_client
 from src.ingestion import utility as ut
 from databricks.sdk.errors import AlreadyExists
 
 # Establish Databricks connection
-client = WorkspaceClient(
-    profile="energy_pipeline"
-)
+#client = WorkspaceClient(
+#    profile="energy_pipeline"
+#)
+
+
+client = get_databricks_client()
 
 # Define local source path
 local_file = (

@@ -1,9 +1,13 @@
-from databricks.sdk import WorkspaceClient
+#from databricks.sdk import WorkspaceClient
 
 # Initialize Databricks connection
-client = WorkspaceClient(
-    profile="energy_pipeline"
-)
+#client = WorkspaceClient(
+#    profile="energy_pipeline"
+#)
+
+from src.staging.databricks.auth import get_databricks_client
+
+client = get_databricks_client()
 
 # Verify authenticated user
 user = client.current_user.me()

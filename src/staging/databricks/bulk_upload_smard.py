@@ -1,4 +1,6 @@
-from databricks.sdk import WorkspaceClient
+#from databricks.sdk import WorkspaceClient
+
+from src.staging.databricks.auth import get_databricks_client
 # Exception class provided by Databricks SDK
 from databricks.sdk.errors import AlreadyExists
 from src.ingestion import utility as ut
@@ -13,10 +15,12 @@ databricks auth login --host "YOUR_WORKSPACE_URL" --profile energy_pipeline
 From this point onwards, client can interact with Databricks
 
 '''
-client = WorkspaceClient(
-    profile="energy_pipeline"
-)
+#client = WorkspaceClient(
+#    profile="energy_pipeline"
+#)
 
+
+client = get_databricks_client()
 
 # Define source and destination
 LOCAL_DIR = ut.RAW_DIR / "DE"

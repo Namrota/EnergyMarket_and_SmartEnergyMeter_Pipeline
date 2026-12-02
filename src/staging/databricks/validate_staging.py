@@ -1,9 +1,13 @@
-from databricks.sdk import WorkspaceClient
+#from databricks.sdk import WorkspaceClient
+
+from src.staging.databricks.auth import get_databricks_client
 from src.ingestion import utility as ut
 
-client = WorkspaceClient(
-    profile="energy_pipeline"
-)
+#client = WorkspaceClient(
+#    profile="energy_pipeline"
+#)
+
+client = get_databricks_client()
 
 LOCAL_DIR = ut.RAW_DIR / "DE"
 VOLUME_PATH = "/Volumes/energy_market/raw/smard_files/DE"
