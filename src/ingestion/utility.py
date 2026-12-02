@@ -4,6 +4,11 @@ from pathlib import Path
 import requests
 import time
 
+
+import os
+from datetime import datetime, timedelta, date
+from zoneinfo import ZoneInfo
+
 #======================================================
 # Configuration
 #======================================================
@@ -44,6 +49,12 @@ REGION= "DE"     # Germany
 RESOLUTION= "hour" # hourly
 # Timezone:
 TIMEZONE= "Europe/Berlin"
+
+# Historical extraction start date
+START_DATE = "2021-12-27"
+
+# Number of weekly chunks to refresh
+REFRESH_WEEKS = 3
 # Path for raw JSON
 PROJECT_ROOT= Path(__file__).resolve().parents[2]
 RAW_DIR= PROJECT_ROOT/"data"/"raw"/"smard"
@@ -132,7 +143,20 @@ def create_raw_json(filter_id, dataset_name, region, resolution, timestamp):
     return file_path
 
 def save_raw_json(file_path, content:bytes):
-    file_path.write_bytes(content)
+    #To ensure atomicity and avoid partial writes, we write to a temporary file
+    # first and then rename it to the final destination.
+
+
+    #file_path.write_bytes(content)
+    #return file_path
+    temp_path = file_path.with_suffix(".tmp")
+
+    # Write into a temporary file first
+    temp_path.write_bytes(content)
+
+    # Replace the destination only after writing succeeds
+    temp_path.replace(file_path)
+
     return file_path
 
 '''
@@ -182,3 +206,47 @@ def fetch_with_retry(url, max_attempts=3, timeout=60):
             print(f"Retrying in {wait_time} seconds...")
 
             time.sleep(wait_time)
+
+
+'''
+get_reporting_dates() function calculates the reporting start and end dates for data extraction
+from the SMARD API.
+
+It ensures that the extraction period is valid and includes the current week and
+two preceding weeks for incremental loading to captue any potential updates or corrections to the data.
+
+'''
+
+def get_reporting_dates():
+
+    today = datetime.now(ZoneInfo(TIMEZONE)).date()
+
+    start_date = date.fromisoformat(START_DATE)
+
+    end_date = date.fromisoformat(
+        os.getenv(
+            "SMARD_END_DATE",
+            (today - timedelta(days=1)).isoformat()
+        )
+    )
+
+    # Validate the reporting period
+    if end_date < start_date or end_date >= today:
+        raise ValueError("Invalid reporting end date")
+
+    # Monday of the reporting cutoff week
+    current_week_start = end_date - timedelta(
+        days=end_date.weekday()
+    )
+
+    # Include the current week and two preceding weeks
+    refresh_start_date = current_week_start - timedelta(
+        weeks=REFRESH_WEEKS - 1
+    )
+
+    refresh_start_date = max(
+        start_date,
+        refresh_start_date
+    )
+
+    return start_date, end_date, refresh_start_date

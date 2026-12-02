@@ -1,8 +1,6 @@
 #from databricks.sdk import WorkspaceClient
 
 from src.staging.databricks.auth import get_databricks_client
-# Exception class provided by Databricks SDK
-from databricks.sdk.errors import AlreadyExists
 from src.ingestion import utility as ut
 
 
@@ -19,18 +17,43 @@ From this point onwards, client can interact with Databricks
 #    profile="energy_pipeline"
 #)
 
+# ==========================================================
+# Configuration
+# ==========================================================
 
 client = get_databricks_client()
 
-# Define source and destination
-LOCAL_DIR = ut.RAW_DIR / "DE"
-# Databricks destination
-VOLUME_PATH = "/Volumes/energy_market/raw/smard_files/DE"
+LOCAL_DIR = ut.RAW_DIR / ut.REGION
 
-# Initialize counters to validate the processing of data in the pipeline
+VOLUME_PATH = (
+    f"/Volumes/energy_market/raw/smard_files/{ut.REGION}"
+)
+_, end_date, refresh_start_date = (
+    ut.get_reporting_dates()
+)
+
+refresh_ts = ut.to_unix_timestamp(
+    refresh_start_date.isoformat()
+)
+
+print("Reporting end date:", end_date)
+print("Refresh start date:", refresh_start_date)
+
+
+# ==========================================================
+# Counters
+# ==========================================================
+
 total_uploaded = 0
+total_updated = 0
 total_skipped = 0
 total_validated = 0
+
+
+# ==========================================================
+# Incremental staging
+# ==========================================================
+
 
 # Validate local source directory
 '''
@@ -69,7 +92,6 @@ for filter_id, dataset_name in ut.FILTERS.items():
     if not local_files:
         raise ValueError(f"No JSON files found: {local_dir}")
 
-    print("Local files:", len(local_files))
     # ===============================================================
     # Create remote directory
     client.files.create_directory(remote_dir)
@@ -90,6 +112,7 @@ for filter_id, dataset_name in ut.FILTERS.items():
         if not item.is_directory
     }
 
+    print("Local files:", len(local_files))
     print("Existing remote files:", len(remote_files))
 
     # ========================= Iterate through local files  ===============================
@@ -108,33 +131,79 @@ for filter_id, dataset_name in ut.FILTERS.items():
         remote_file = f"{remote_dir}/{local_file.name}"
         local_size = local_file.stat().st_size
 
-        # Check if file already exists remotely
-        if local_file.name in remote_files:
+        # Extract weekly chunk timestamp from filename
+        chunk_timestamp = int(
+            local_file.stem.rsplit("_", 1)[-1]
+        )
 
-            remote_size = remote_files[local_file.name]
+        is_recent_chunk = (
+            chunk_timestamp >= refresh_ts
+        )
 
-            print("Skipped:", local_file.name)
-            total_skipped += 1
+        # --------------------------------------------------
+        # CASE 1: New remote file
+        # --------------------------------------------------
 
-        else:
+        if local_file.name not in remote_files:
+            client.files.upload_from(
+                remote_file,
+                str(local_file),
+                overwrite=False
+            )
 
-            try:
+            total_uploaded += 1
+
+            print("Uploaded:", local_file.name)
+
+            remote_size = client.files.get_metadata(
+                remote_file
+            ).content_length
+
+
+        # --------------------------------------------------
+        # CASE 2: Existing recent file
+        # --------------------------------------------------
+
+        elif is_recent_chunk:
+
+            local_content = local_file.read_bytes()
+
+            response = client.files.download(remote_file)
+
+            with response.contents as stream:
+
+                remote_content = stream.read()
+
+            # Revised recent file: compare local and remote contents
+            if local_content != remote_content:
+
                 client.files.upload_from(
                     remote_file,
                     str(local_file),
-                    overwrite=False
+                    overwrite=True
                 )
 
-                print("Uploaded:", local_file.name)
-                total_uploaded += 1
+                total_updated += 1
 
-            except AlreadyExists:
-                print("Skipped:", local_file.name)
+                print("Updated:", local_file.name)
+
+                remote_size = client.files.get_metadata(
+                    remote_file
+                ).content_length
+            # Unchanged recent file: skip upload and report
+            else:
                 total_skipped += 1
 
-            # Retrieve remote file size
-            metadata = client.files.get_metadata(remote_file)
-            remote_size = metadata.content_length
+                remote_size = len(remote_content)
+
+                print("Unchanged:", local_file.name)
+
+        #--------------------------------------------------
+        # CASE 3: Existing historical file
+        #--------------------------------------------------
+        else:
+            remote_size = remote_files[local_file.name]
+            total_skipped += 1
 
         # Validate file size
         if local_size != remote_size:
@@ -147,11 +216,20 @@ for filter_id, dataset_name in ut.FILTERS.items():
 
     print("Dataset validation completed:", dataset_name)
 
+# ------------------------------
 # Final summary
+# -----------------------------
 print("\n" + "=" * 60)
 print("BULK UPLOAD SUMMARY")
 print("=" * 60)
 
 print("Total uploaded:", total_uploaded)
+print("Total updated:", total_updated)
 print("Total skipped:", total_skipped)
 print("Total validated:", total_validated)
+
+assert total_validated == (
+    total_uploaded
+    + total_updated
+    + total_skipped
+), "File count reconciliation failed!"
