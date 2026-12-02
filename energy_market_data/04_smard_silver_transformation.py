@@ -749,6 +749,3 @@ print("Total missing measurements:", total_missing)
 # COMMAND ----------
 
 #dbutils.library.restartPython()
-
-# COMMAND ----------
-

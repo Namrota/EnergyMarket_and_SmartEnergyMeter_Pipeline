@@ -45,11 +45,51 @@ spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 # COMMAND ----------
 
+from datetime import datetime, timedelta, date
+from zoneinfo import ZoneInfo
+
+# Calculate yesterday in Germany's local timezone
+today = datetime.now(
+    ZoneInfo(cfg.TIMEZONE)
+).date()
+
+default_end_date = (
+    today - timedelta(days=1)
+).isoformat()
+
+# Create a notebook parameter
+dbutils.widgets.text(
+    "reporting_end_date",
+    default_end_date,
+    "Reporting End Date"
+)
+
+# Retrieve the parameter value
+REPORTING_END_DATE = dbutils.widgets.get(
+    "reporting_end_date"
+).strip()
+
+if REPORTING_END_DATE in ("", "auto"):
+    REPORTING_END_DATE = default_end_date
+    
+# Validate reporting date
+if not (
+    date.fromisoformat(cfg.START_DATE)
+    <= date.fromisoformat(REPORTING_END_DATE)
+    < today
+):
+    raise ValueError("Invalid reporting end date")
+
+print("Reporting start date:", cfg.START_DATE)
+print("Reporting end date:", REPORTING_END_DATE)
+
+# COMMAND ----------
+
 print("Silver schema:", cfg.SILVER_SCHEMA)
 print("Gold schema:", cfg.GOLD_SCHEMA)
 
 print("Start date:", cfg.START_DATE)
-print("End date:", cfg.END_DATE)
+print("End date:", REPORTING_END_DATE)
 print("Timezone:", cfg.TIMEZONE)
 
 # COMMAND ----------
@@ -66,7 +106,7 @@ WITH calendar AS (
     SELECT EXPLODE(
         SEQUENCE(
             DATE '{cfg.START_DATE}',
-            DATE '{cfg.END_DATE}',
+            DATE '{REPORTING_END_DATE}',
             INTERVAL 1 DAY
         )
     ) AS date_local
@@ -493,7 +533,7 @@ hourly_forecast_errors AS (
         ON a.timestamp_ms = f.timestamp_ms
 
     WHERE a.date_local BETWEEN
-        '{cfg.START_DATE}' AND '{cfg.END_DATE}'
+        '{cfg.START_DATE}' AND '{REPORTING_END_DATE}'
 
 ),
 
@@ -697,7 +737,7 @@ WITH hourly_renewable_generation AS (
         AND region = 'DE'
         AND resolution = 'hour'
         AND date_local BETWEEN
-            '{cfg.START_DATE}' AND '{cfg.END_DATE}'
+            '{cfg.START_DATE}' AND '{REPORTING_END_DATE}'
 
     GROUP BY
         timestamp_ms,
@@ -720,7 +760,7 @@ hourly_reference AS (
     WHERE region = 'DE'
         AND resolution = 'hour'
         AND date_local BETWEEN
-            '{cfg.START_DATE}' AND '{cfg.END_DATE}'
+            '{cfg.START_DATE}' AND '{REPORTING_END_DATE}'
 
 ),
 
@@ -744,7 +784,7 @@ hourly_non_nuclear AS (
         AND resolution = 'hour'
         AND energy_source <> 'nuclear_energy'
         AND date_local BETWEEN
-            '{cfg.START_DATE}' AND '{cfg.END_DATE}'
+            '{cfg.START_DATE}' AND '{REPORTING_END_DATE}'
 
     GROUP BY timestamp_ms
 
@@ -763,7 +803,7 @@ hourly_nuclear AS (
         AND resolution = 'hour'
         AND energy_source = 'nuclear_energy'
         AND date_local BETWEEN
-            '{cfg.START_DATE}' AND '{cfg.END_DATE}'
+            '{cfg.START_DATE}' AND '{REPORTING_END_DATE}'
 
 ),
 
@@ -832,7 +872,7 @@ hourly_pumped_storage_generation AS (
         AND resolution = 'hour'
         AND storage_operation = 'Generation'
         AND date_local BETWEEN
-            '{cfg.START_DATE}' AND '{cfg.END_DATE}'
+            '{cfg.START_DATE}' AND '{REPORTING_END_DATE}'
 
 ),
 
@@ -910,7 +950,7 @@ WITH hourly_market_prices AS (
         AND region = 'DE'
         AND quality_status = 'PRESENT'
         AND date_local BETWEEN
-            '{cfg.START_DATE}' AND '{cfg.END_DATE}'
+            '{cfg.START_DATE}' AND '{REPORTING_END_DATE}'
 
 )
 
@@ -1000,7 +1040,7 @@ WHERE filter_id = '4169'
     AND region = 'DE'
     AND resolution = 'hour'
     AND date_local BETWEEN
-        '{cfg.START_DATE}' AND '{cfg.END_DATE}'
+        '{cfg.START_DATE}' AND '{REPORTING_END_DATE}'
 
 GROUP BY quality_status
 """))
@@ -1104,7 +1144,7 @@ WITH daily_prices AS (
         AND region = 'DE'
         AND resolution = 'hour'
         AND date_local BETWEEN
-            '{cfg.START_DATE}' AND '{cfg.END_DATE}'
+            '{cfg.START_DATE}' AND '{REPORTING_END_DATE}'
 
     GROUP BY date_local, market_zone
 
@@ -1406,7 +1446,7 @@ print("SMARD GOLD TRANSFORMATION SUMMARY")
 print("=" * 60)
 
 print(f"Reporting start date: {cfg.START_DATE}")
-print(f"Reporting end date: {cfg.END_DATE}")
+print(f"Reporting end date: {REPORTING_END_DATE}")
 print(f"Expected reporting days: {expected_days}")
 print(f"Expected reporting hours: {expected_hours}")
 

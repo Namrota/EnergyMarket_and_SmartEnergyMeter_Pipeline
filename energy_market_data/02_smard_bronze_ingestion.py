@@ -5,7 +5,49 @@ RAW_PATH = "/Volumes/energy_market/raw/smard_files/DE"
 
 BRONZE_TABLE = "energy_market.bronze.smard_raw"
 
-EXPECTED_FILE_COUNT = 4993
+#EXPECTED_FILE_COUNT = 4993
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC #### Dynamic total files calculation:
+
+# COMMAND ----------
+
+RAW_PATH = "/Volumes/energy_market/raw/smard_files/DE"
+
+dataset_directories = [
+    item.path
+    for item in dbutils.fs.ls(RAW_PATH)
+    if item.isDir()
+]
+
+# Validate expected number of datasets
+if len(dataset_directories) != 20:
+    raise ValueError(
+        "Unexpected number of SMARD datasets"
+    )
+
+EXPECTED_FILE_COUNT = 0
+
+for dataset_dir in dataset_directories:
+
+    json_files = [
+        item
+        for item in dbutils.fs.ls(dataset_dir)
+        if not item.isDir()
+        and item.name.endswith(".json")
+    ]
+
+    if not json_files:
+        raise ValueError(
+            f"No JSON files found in {dataset_dir}"
+        )
+
+    EXPECTED_FILE_COUNT += len(json_files)
+
+print("Expected datasets:", len(dataset_directories))
+print("Expected file count:", EXPECTED_FILE_COUNT)
 
 # COMMAND ----------
 
@@ -467,8 +509,13 @@ merge_result = spark.sql(f"""
     MERGE INTO {BRONZE_TABLE} AS target
 
     USING smard_bronze_source AS source
-
+    
     ON target.source_file_path = source.source_file_path
+
+    WHEN MATCHED
+        AND NOT (target.raw_payload <=> source.raw_payload)
+    THEN
+        UPDATE SET *
 
     WHEN NOT MATCHED THEN
         INSERT *
@@ -479,3 +526,36 @@ display(merge_result)
 
 # COMMAND ----------
 
+# MAGIC %md
+# MAGIC #### Validation
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC SELECT COUNT(*) AS total_records
+# MAGIC FROM energy_market.bronze.smard_raw;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC SELECT
+# MAGIC     source_file_path,
+# MAGIC     COUNT(*) AS record_count
+# MAGIC FROM energy_market.bronze.smard_raw
+# MAGIC GROUP BY source_file_path
+# MAGIC HAVING COUNT(*) > 1;
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC DESCRIBE HISTORY is a Delta Lake command that allows us to inspect the transaction history of a Delta table.
+# MAGIC
+# MAGIC It tells us what operations were performed on the table, when they occurred, who performed them and how the data was affected.
+# MAGIC
+# MAGIC In our project, we are using it to verify that incremental loading has not only inserted the 19 new records but also updated the 14 existing records.
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC DESCRIBE HISTORY energy_market.bronze.smard_raw
+# MAGIC LIMIT 1;
